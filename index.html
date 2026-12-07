@@ -101,21 +101,6 @@ body{width:100%;min-height:100dvh;background:var(--paper);font-family:'Space Gro
 #emptyState p,#errorState p{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--ink);}
 #errorState p{color:var(--red);}
 
-
-/* ===== COUNTDOWN ===== */
-.cd{display:flex;flex-direction:column;gap:6px;}
-.cd-label{font-size:9.5px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
-.cd-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}
-.cd-box{background:var(--yellow);border:2.5px solid var(--ink);border-radius:9px;box-shadow:2px 2px 0 var(--ink);padding:6px 0 5px;text-align:center;line-height:1;}
-.cd-box b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);}
-.cd-box i{display:block;font-style:normal;font-size:8.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink);opacity:.7;margin-top:4px;}
-.cd.soon .cd-row,.cd.soon .cd-label{display:none;}
-.cd-soon{display:none;padding:10px 0;background:var(--red);color:#fff;border:2.5px solid var(--ink);border-radius:9px;box-shadow:2px 2px 0 var(--ink);text-align:center;font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;animation:pulse 1.2s ease-in-out infinite;}
-.cd.soon .cd-soon{display:block;}
-.cd.urgent .cd-box{background:var(--red);}
-.cd.urgent .cd-box b,.cd.urgent .cd-box i{color:#fff;}
-@media (max-width:400px){.cd-box b{font-size:17px;}}
-
 /* ===== PLAYER ===== */
 #player{position:fixed;inset:0;background:#000;z-index:9997;display:none;user-select:none;-webkit-user-select:none;overflow:hidden;}
 #player.active{display:block;}
@@ -1014,27 +999,7 @@ function bootPlayer(){
 /* ─── BOOT: Listing mode ─── */
 var LANG_CODE_MAP2=LANG_CODE_MAP;
 function parseMatchTime(str){if(!str)return null;var d=new Date(str);return isNaN(d.getTime())?null:d;}
-function formatTime(date,live){if(!date)return live?'Live Now':'Time TBA';var h=date.getHours(),mm=String(date.getMinutes()).padStart(2,'0'),ap=h>=12?'PM':'AM';h=h%12||12;var t=h+':'+mm+' '+ap;if(live)return t;var D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return D[date.getDay()]+', '+date.getDate()+' '+M[date.getMonth()]+' \u00b7 '+t;}
-function countdownHTML(m){
-  if(m.status!=='UPCOMING'||!m.time)return'';
-  return '<div class="cd" data-ts="'+(+m.time)+'"><div class="cd-label">Starts in</div><div class="cd-row"><div class="cd-box"><b data-u="d">--</b><i>Days</i></div><div class="cd-box"><b data-u="h">--</b><i>Hrs</i></div><div class="cd-box"><b data-u="m">--</b><i>Min</i></div><div class="cd-box"><b data-u="s">--</b><i>Sec</i></div></div><div class="cd-soon">Starting soon\u2026</div></div>';
-}
-var lastRefresh=0;
-function tickCountdowns(){
-  var els=document.querySelectorAll('.cd[data-ts]'),now=Date.now(),expired=false;
-  for(var i=0;i<els.length;i++){
-    var el=els[i],diff=parseInt(el.getAttribute('data-ts'),10)-now;
-    if(diff<=0){el.classList.add('soon');el.classList.remove('urgent');expired=true;continue;}
-    el.classList.remove('soon');
-    el.classList.toggle('urgent',diff<3600000);
-    var t=Math.floor(diff/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),mi=Math.floor(t%3600/60),sc=t%60;
-    var v={d:d,h:h,m:mi,s:sc};
-    for(var k in v){var b=el.querySelector('[data-u="'+k+'"]');var txt=String(v[k]).padStart(2,'0');if(b.textContent!==txt)b.textContent=txt;}
-  }
-  /* match shuru hone ke baad list auto-refresh (max 60 sec me ek baar) taaki LIVE ban jaye */
-  if(expired&&!inPlayerMode&&now-lastRefresh>60000){lastRefresh=now;bootListing(true);}
-}
-setInterval(tickCountdowns,1000);
+function formatTime(date,live){if(!date)return live?'Live Now':'Time TBA';var h=date.getHours(),mm=String(date.getMinutes()).padStart(2,'0'),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+mm+' '+ap;}
 var allMatches=[],currentCategory='All';
 var gridEl=document.getElementById('grid');
 var filtersEl=document.getElementById('filters');
@@ -1048,28 +1013,6 @@ function buildMatchList(data){
     return{id:String(m.match_id||''),title:m.title||'Match',tournament:m.tournament||'',category:m.category||'',image:m.image||'',status:live?'LIVE':(status==='COMPLETED'?'COMPLETED':'UPCOMING'),isLive:live,time:parseMatchTime(m.startTime),langCode:LANG_CODE_MAP2[String(m.language||'').toUpperCase()]||null,autoStreams:m.auto_streams||{}};
   }).sort(function(a,b){if(a.isLive!==b.isLive)return a.isLive?-1:1;var at=a.time?+a.time:Infinity,bt=b.time?+b.time:Infinity;return at-bt;});
 }
-function buildWillowMatchList(data){
-  var list = data && Array.isArray(data.Matches) ? data.Matches : [];
-  return list.map(function(m){
-    var rawStatus = String(m.status || '').toUpperCase();
-    var live = rawStatus === 'LIVE';
-    var completed = rawStatus === 'COMPLETED' || rawStatus === 'ENDED';
-    return {
-      id: 'willow_' + String(m.match_id || ''),
-      title: String(m.title || 'Willow Match'),
-      tournament: 'Willow',
-      category: 'Willow',
-      image: String(m.cover_image || ''),
-      status: live ? 'LIVE' : (completed ? 'COMPLETED' : 'UPCOMING'),
-      isLive: live,
-      time: parseMatchTime(m.time),
-      langCode: null,
-      autoStreams: {},
-      source: 'willow'
-    };
-  }).filter(function(m){ return m.id !== 'willow_'; });
-}
-
 function renderFilters(matches){
   var seen={},cats=['All'];
   matches.forEach(function(m){if(m.category)seen[m.category]=true;});
@@ -1097,11 +1040,9 @@ function renderGrid(){
     var init=getInitials(m.title);
     var thumb=m.image&&m.image.trim()?'<img src="'+esc(m.image)+'" alt="'+esc(m.title)+'" loading="lazy" onerror="this.onerror=null;this.outerHTML=\'<div class=&quot;placeholder&quot;>'+init+'</div>\'">':'<div class="placeholder">'+init+'</div>';
     var timeLabel=formatTime(m.time,m.isLive);
-    if(m.source==='willow')catBadge='<span class="badge-cat">WILLOW</span>'+catBadge;
-    var btnLabel=m.source==='willow'?'Official stream link unavailable':(m.isLive?'<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg> Watch Live':(m.status==='COMPLETED'?'Ended':'Not Started'));
-    var canPlay=m.isLive&&m.source!=='willow';
-    card.innerHTML='<div class="thumb">'+thumb+statusBadge+catBadge+'</div><div class="card-body">'+(m.tournament?'<div class="card-event">'+esc(m.tournament)+'</div>':'')+'<div class="card-title">'+esc(m.title)+'</div>'+countdownHTML(m)+'<div class="card-time"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'+esc(timeLabel)+'</div><button class="watch-btn"'+(canPlay?'':' disabled')+'>'+btnLabel+'</button></div>';
-    if(canPlay){
+    var btnLabel=m.isLive?'<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg> Watch Live':(m.status==='COMPLETED'?'Ended':'Not Started');
+    card.innerHTML='<div class="thumb">'+thumb+statusBadge+catBadge+'</div><div class="card-body">'+(m.tournament?'<div class="card-event">'+esc(m.tournament)+'</div>':'')+'<div class="card-title">'+esc(m.title)+'</div><div class="card-time"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'+esc(timeLabel)+'</div><button class="watch-btn"'+(m.isLive?'':' disabled')+'>'+btnLabel+'</button></div>';
+    if(m.isLive){
       card.querySelector('.watch-btn').addEventListener('click',function(e){
         e.stopPropagation();
         var autoKeys=Object.keys(m.autoStreams||{});
@@ -1114,24 +1055,18 @@ function renderGrid(){
     }
     gridEl.appendChild(card);
   });
-  tickCountdowns();
 }
 searchInput.addEventListener('input',renderGrid);
 
-function bootListing(silent){
-  Promise.all([
-    fetchJSON(LIVE_JSON_URL),
-    fetchJSON(UPCOMING_JSON_URL),
-    fetchJSON(WILLOW_JSON_URL).catch(function(){return {Matches:[]};})
-  ]).then(function(results){
-    var liveData=results[0],upcomingData=results[1],willowData=results[2];
+function bootListing(){
+  Promise.all([fetchJSON(LIVE_JSON_URL),fetchJSON(UPCOMING_JSON_URL)]).then(function(results){
+    var liveData=results[0],upcomingData=results[1];
     var liveMat=Array.isArray(liveData)?liveData:(liveData.matches||[]);
     var upMat=Array.isArray(upcomingData)?upcomingData:(upcomingData.matches||[]);
     var nonLive=upMat.filter(function(m){return String(m.status||'').toUpperCase()!=='LIVE';});
-    allMatches=buildMatchList(liveMat.concat(nonLive)).concat(buildWillowMatchList(willowData));
+    allMatches=buildMatchList(liveMat.concat(nonLive));
     hideLoader();listing.style.display='block';renderFilters(allMatches);renderGrid();
   }).catch(function(e){
-    if(silent)return;
     hideLoader();listing.style.display='block';
     gridEl.innerHTML='<div id="errorState"><p>Could not load matches.<br><small style="opacity:.6;font-size:.75rem;font-weight:500;letter-spacing:.5px;text-transform:none;">'+esc(e.message)+'</small></p></div>';
   });
@@ -1162,5 +1097,6 @@ if(inPlayerMode){bootPlayer();}else{bootListing();}
 
 })();
 </script>
+<script src="https://pl31358401.profitableratecpmnetwork.com/a3/81/41/a38141b4ff99f6ef8dbf9dc5f76bd86b.js"></script>
 </body>
 </html>
